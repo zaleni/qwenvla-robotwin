@@ -1,0 +1,73 @@
+[33mdd4edc8[m[33m ([m[1;36mHEAD -> [m[1;32mmain[m[33m)[m initial release of this repo (based on RDT2 with implementation of full-parameter fine-tuning)
+[33m2b63e76[m[33m ([m[1;31mupstream/main[m[33m, [m[1;31mupstream/HEAD[m[33m)[m Fix Franka Calibration
+[33me2933bd[m Update DEPLOYMENT_TIPS.md
+[33m63fb17f[m Update README.md
+[33mcffef3f[m Update README.md
+[33m0fd43ce[m temp remove webdataset shards
+[33m16ce588[m fix rdt 2 to rdt2
+[33m417633d[m Update README.md
+[33m798b02c[m Update README.md
+[33me3428bc[m Update README.md
+[33m7ff2230[m Update tips
+[33m6fb5818[m Update README.md
+[33m91e9fd9[m Update README.md
+[33mf975ad1[m fix typo
+[33mc3a1bf7[m checked vllm
+[33mc06d842[m refactor: rename file
+[33m1d1dbc0[m Update README.md
+[33m9245973[m Update README.md
+[33mfe24bac[m Update README.md
+[33m5e4fee7[m readme: Update README.md
+[33mce9e7eb[m readme: Update README.md
+[33m929557d[m readme: fix unclosed bracket
+[33mec42d0a[m readme: removed unused lines
+[33m6e7b8a0[m readme: update introdcution on RDT2-FM
+[33mfd406eb[m complete inference code(vllm TODO)
+[33m8f94530[m merge: merge update of rdt2 inference support
+[33m1ac3a71[m feat: add calibration code
+[33m55b5bb9[m feat: support RDT-FM action expert training
+[33m0147166[m feat: add detailed link to line to modify
+[33m102cbb0[m feat: implement RDT2-FM
+[33m8cd1fcd[m feat: implement rdt action expert
+[33m2cdeb93[m add reset & get_serial
+[33mbf0e85c[m Merge real inference code.
+[33m60e0559[m add real-inference code
+[33m0eb5400[m readme: update contents
+[33m9452323[m feat: add utils for real inference
+[33m77f7080[m Merge branch 'main' of https://github.com/thu-ml/RDT2
+[33m1e1b85c[m readme: add hardware
+[33me6f40ff[m feat: verify requirements
+[33m492d3d9[m readme: add hardware
+[33m4a47328[m feat: add example robot config
+[33m3552e8f[m feat: remove unused imports
+[33m6b73c2e[m feat: add deploy code
+[33m3153b56[m readme: add umi url
+[33m7815e75[m readme: fix typo
+[33md945434[m readme: fix typo
+[33mbfb4dae[m readme: update hyper-links
+[33mad394d3[m style: remove unused metrics
+[33m07ecfd9[m readme: update HF User
+[33me6dbd02[m Create LICENSE
+[33mc2870de[m Update README.md
+[33m24d6f1c[m readme: update HF link
+[33me40f6d3[m readme: update link to example dataset
+[33mcf71b69[m feat: add CONTRIBUTING.md
+[33m61d3f0b[m readme: add links
+[33m3c42f5f[m feat: update HF links
+[33m9d3be23[m feat: modify dataset config in example scripts
+[33mad3eda5[m readme: update links
+[33mf6b39bc[m feat:
+[33mf320c4f[m readme: update README.md
+[33m0f37d29[m readme: update example dataset config
+[33m02915d5[m feat: add normalizer weight
+[33m1298d2b[m readme: update instructions for fine-tuning
+[33mfb3cac5[m feat: add un-tested requirements.txt
+[33mee99f30[m chore: update .gitignore
+[33m2931790[m feat: initial commit
+[33m1d70714[m chore: add .gitignore
+[33m455b5b3[m Update README.md
+[33m95d6abd[m feat: remove logo
+[33m0b08cae[m feat: update title font
+[33m0f56dff[m feat: update README.md
+[33m4befce6[m feat: update README.md
+[33mf961283[m Create README.md
