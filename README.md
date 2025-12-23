@@ -1,4 +1,4 @@
-
+把这个仓库放到RoboTwin/policy/QwenVLA下，QwenVLA文件夹需要新建！！
 <!-- markdownlint-disable first-line-h1 -->
 <!-- markdownlint-disable html -->
 <!-- markdownlint-disable no-duplicate-header -->
