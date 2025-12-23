@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from PIL import Image
 import cv2
-from transformers import Qwen2_5_VLForConditionalGeneration, AutoProcessor
+from transformers import AutoModelForImageTextToText, AutoProcessor
 
 from models.normalizer import LinearNormalizer
 from models.rdt_runner import RDTRunner
@@ -62,7 +62,11 @@ class RDTInferencer:
             self.precomputed_lang_embeds = [torch.load(pt_path) for pt_path in lang_embed_pt_paths]
 
         self.policy = self.get_policy(pretrained_path)
+        
+        print(f"Loading normalizer from {normalizer_path}")
         self.normalizer = LinearNormalizer.load(normalizer_path)
+        print(f"Normalizer keys: {self.normalizer.keys()}") # Debug print
+        
         # self.observation_window = None
         self.lang_embeds_cache = {}
 
@@ -113,14 +117,14 @@ class RDTInferencer:
         return _model
 
     def get_vision_language_model(self, pretrained_vision_language_model_name_or_path):
-        vision_language_model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+        vision_language_model = AutoModelForImageTextToText.from_pretrained(
             pretrained_vision_language_model_name_or_path,
             torch_dtype=self.dtype,
-            attn_implementation="flash_attention_2",
+            attn_implementation="sdpa",
             device_map=self.device,
         )
         processor = AutoProcessor.from_pretrained(
-            "Qwen/Qwen2.5-VL-7B-Instruct", padding_side="left", use_fast=True)
+            pretrained_vision_language_model_name_or_path, padding_side="left", use_fast=True)
         return processor, vision_language_model
 
     # def get_vision_encoder(self, pretrained_vision_encoder_name_or_path):
@@ -151,7 +155,7 @@ class RDTInferencer:
         if self.vision_encoder is not None:
             self.vision_encoder.eval()
             self.vision_encoder = self.vision_encoder.to(device, dtype=weight_dtype)
-        self.policy = torch.compile(self.policy)
+        # self.policy = torch.compile(self.policy)
         self.lang_embeds_cache = {}
         # self.observation_window = None
 
@@ -267,10 +271,48 @@ class RDTInferencer:
             f"Expected {len(self.camera_names)} images, but got {len(observations['images'].keys())}."
         images = [observations['images'][cam_name] for cam_name in self.camera_names]
 
+        # =============================================================================
+        # 1. State Normalization Logic (CRITICAL FIX)
+        # =============================================================================
         proprio = observations['state']
-        proprio = torch.from_numpy(proprio).reshape(1, 1, -1).to(device, dtype=dtype)
-            # (1, 1, 26) batch_size=1, horizon=1
         
+        # Validation for dimension match
+        if proprio.shape[-1] != self.config["common"]["state_dim"]:
+            raise ValueError(
+                f"state_dim mismatch: got {proprio.shape[-1]}, "
+                f"expected {self.config['common']['state_dim']}. "
+                f"Please align encode_obs() with training state."
+            )
+        
+        # 1.1 Strict Key Checking for Normalizer
+        state_key = 'state'
+        if self.normalizer is None:
+             raise ValueError("Normalizer is not initialized!")
+             
+        if state_key not in self.normalizer.keys():
+             # Try fallback 'qpos' just in case, but prioritize raising error if strict
+             if 'qpos' in self.normalizer.keys():
+                 print(f"[Warning] 'state' key not found in normalizer, using 'qpos' instead.")
+                 state_key = 'qpos'
+             else:
+                 raise ValueError(f"Required key '{state_key}' not found in normalizer! Available keys: {list(self.normalizer.keys())}")
+
+        # 1.2 Normalize Input State
+        # LinearNormalizer handles numpy -> numpy or tensor -> tensor
+        proprio_norm = self.normalizer[state_key].normalize(proprio)
+        
+        # 1.3 Convert to Tensor and Reshape
+        if isinstance(proprio_norm, np.ndarray):
+            proprio_tensor = torch.from_numpy(proprio_norm).to(device, dtype=dtype)
+        else:
+            proprio_tensor = proprio_norm.to(device, dtype=dtype)
+
+        # Reshape to (Batch=1, Horizon=1, Dim)
+        proprio_tensor = proprio_tensor.reshape(1, 1, -1)
+
+        # =============================================================================
+        # 2. Image Encoding (Unchanged)
+        # =============================================================================
         # Preprocess the images by order and encode them
         if self.vision_encoder is not None:
             # JPEG transformation
@@ -313,15 +355,36 @@ class RDTInferencer:
         # text_embeds = text_embeds.to(device, dtype=dtype)
         # text_attn_mask = text_attn_mask.to(device, dtype=torch.bool)
         
+        # =============================================================================
+        # 3. Prediction
+        # =============================================================================
         # Predict the next action chunk given the inputs
+        # NOTE: passing proprio_tensor (normalized) instead of raw proprio
         nsample = self.policy.predict_action(
             lang_kv_cache=vlang_kv_cache,
             lang_attn_mask=vlang_attn_mask,
             img_tokens=image_embeds,
-            state_tokens=proprio,
+            state_tokens=proprio_tensor, 
         ) # torch.Tensor: (1, horizon, action_dim)
+
+        # [建议] 形状检查，避免 action_dim 不匹配导致的“反解不对”
+        if nsample.ndim != 3 or nsample.shape[-1] != self.config["common"]["action_dim"]:
+            raise ValueError(
+                f"Unexpected action shape from policy: {tuple(nsample.shape)}, "
+                f"expected (B, H, D) with D={self.config['common']['action_dim']}"
+            )
+
+        # =============================================================================
+        # 4. Output Unnormalization
+        # =============================================================================
+        # 若模型输出是归一化动作，通常应在 [-1, 1]；超出会导致 unnormalize 外推
+        # nsample = nsample.clamp(-1.0, 1.0)
+
         # convert to cpu and float32 to match the device and dtype of the normalizer
         nsample = nsample.to(dtype=torch.float32).cpu()
+
+        if 'action' not in self.normalizer.keys():
+             raise ValueError("Required key 'action' not found in normalizer for unnormalization!")
 
         trajectory = self.normalizer['action'].unnormalize(nsample)     # torch.Tensor: (1, horizon, action_dim)
         

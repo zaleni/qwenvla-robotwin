@@ -1,0 +1,28 @@
+# Basic experiment configuration
+policy_name: RDT
+task_name: null
+task_config: null
+ckpt_setting: null
+seed: null
+instruction_type: unseen
+policy_conda_env: null
+
+# RDT Specific Configurations
+# 请根据您的实际路径修改这些值
+checkpoint_id: null  # 这个会由 eval.sh 传入
+rdt_step: 24        # 动作预测步长 (Action Chunk Size)
+
+# [关键新增] RDT 模型相关路径
+# 注意：ckpt_dir 会在 get_model 中结合 model_name 拼接，这里只需提供基础路径或在该文件中指定
+config_path: "/home/jiangjiahao/research/human_pre/RoboTwin/policy/RDT2/configs/rdt/robotwin_train_qwen3.yaml"
+# VLM (Qwen2.5-VL) 路径
+vlm_path: "/home/jiangjiahao/data/model/Qwen3-VL-fm-full/vlm"
+# Normalizer 路径 (必须是 14维 的那个)
+normalizer_path: "/home/jiangjiahao/data/model/rdt2-action-expert-robotwin/robotwin_joint_14d_normalizer.pt"
+
+# 相机映射关系 (RobotWin名称 -> RDT训练名称)
+# RobotWin提供: head_camera, left_camera, right_camera
+camera_mapping:
+  head_camera: cam_high
+  left_camera: cam_left_wrist
+  right_camera: cam_right_wrist
