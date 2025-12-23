@@ -2,7 +2,7 @@ from collections import defaultdict
 import torch
 import torch.nn.functional as F
 from data.umi.pose_util import geodesic_loss, rot6d_to_mat_torch
-
+# todo：可能有bug，待解决！
 def compute_action_errors(
     accelerator,
     pred_action, gt_action,
@@ -80,7 +80,10 @@ def log_sample_res(
 
         # Keep device consistent with model
         actions = batch["actions"].to(device=rdt.device, dtype=weight_dtype)
+
+        # 采样/评估时也必须和训练一致：对 state 做归一化
         states = batch["states"].to(device=rdt.device, dtype=weight_dtype)
+        states = normalizer["state"].normalize(states).to(device=rdt.device, dtype=weight_dtype)
 
         if vision_encoder is not None:
             images = {k: v.to(device=rdt.device, dtype=weight_dtype) for k, v in batch["images"].items()}
@@ -108,7 +111,7 @@ def log_sample_res(
             lang_kv_cache=vlang_kv_cache,
             lang_attn_mask=vlang_attn_mask,
             img_tokens=image_embeds,
-            state_tokens=states,
+            state_tokens=states,  # 这里传入的是归一化后的 state
         )
         pred_actions = normalizer["action"].unnormalize(pred_nsamples).to(rdt.device)
 

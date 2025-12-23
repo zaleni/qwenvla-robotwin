@@ -9,7 +9,7 @@ export CUDA_VISIBLE_DEVICES=2,3,4,5
 CUR_TIME=$(date +%Y%m%d_%H%M%S)
 
 ENV_TYPE="robotwin_train"   # 改这个是加载rdt config的
-WANDB_PROJECT="rdt2-action-expert-robotwin-full"
+WANDB_PROJECT="Qwen3-VL-robotwin-head"
 OUTPUT_DIR="/home/jiangjiahao/data/ckpt/RDT2/rdt/${WANDB_PROJECT}/"
 
 
@@ -18,9 +18,9 @@ LOGGING_DIR="./logs/${WANDB_PROJECT}"
 LOGGING_FILE="${LOGGING_DIR}/${CUR_TIME}.log"
 
 WDS_CONFIG_FILE="configs/datasets/robotwin.yaml"  # 改这个是加载webdataset config的
-VISION_LANGUAGE_MODEL_NAME_OR_PATH="/home/jiangjiahao/data/model/RDT2-VQ"
+VISION_LANGUAGE_MODEL_NAME_OR_PATH="/home/jiangjiahao/data/model/Qwen3-VL-4B-Instruct"
 
-TRAIN_BATCH_SIZE=4
+TRAIN_BATCH_SIZE=8
 SAMPLE_BATCH_SIZE=2
 
 # delete if exists
@@ -42,10 +42,7 @@ fi
 PYTHONPATH="/home/jiangjiahao/research/RDT2" accelerate launch rdt/main.py \
     --deepspeed="scripts/zero1.json" \
     --config_path="./configs/rdt/${ENV_TYPE}.yaml" \
-    --train_vlm \
-    --vlm_learning_rate=1e-5 \
     --learning_rate=1e-4 \
-    --vlm_weight_decay=0.0 \
     --pretrained_vision_language_model_name_or_path=$VISION_LANGUAGE_MODEL_NAME_OR_PATH \
     --output_dir=$OUTPUT_DIR \
     --webdataset_config=$WDS_CONFIG_FILE \
@@ -57,6 +54,7 @@ PYTHONPATH="/home/jiangjiahao/research/RDT2" accelerate launch rdt/main.py \
     --sample_period=100000 \
     --checkpoints_total_limit=10 \
     --lr_scheduler="cosine" \
+    --lr_num_cycles=1 \
     --lr_warmup_steps=500 \
     --mixed_precision="bf16" \
     --dataloader_num_workers=8 \

@@ -19,7 +19,7 @@ from diffusers.optimization import get_scheduler
 from diffusers.utils import is_wandb_available
 from huggingface_hub import create_repo, upload_folder
 from tqdm.auto import tqdm
-from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
+from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 
 # from models.multimodal_encoder.dinosiglip_vit import DinoSigLIPViTBackbone
 from models.normalizer import LinearNormalizer
@@ -100,6 +100,76 @@ This is a RDT model derived from {base_model}. The weights were trained using [R
         f.write(yaml + model_card)
 
 
+def count_parameters(model):
+    total = 0
+    trainable = 0
+    frozen = 0
+    for p in model.parameters():
+        n = p.numel()
+        total += n
+        if p.requires_grad:
+            trainable += n
+        else:
+            frozen += n
+    return total, trainable, frozen
+
+
+def log_trainable_parameters(logger, *, rdt, vlm=None, wrapper=None):
+    """
+    rdt: RDTRunner
+    vlm: Vision Language Model (optional)
+    wrapper: _RDTWithVLM (optional, DS only)
+    """
+    logger.info("========== Trainable Parameters Info ==========")
+
+    if wrapper is not None:
+        total, trainable, frozen = count_parameters(wrapper)
+        logger.info(
+            f"[Wrapper(RDT+VLM)] "
+            f"Total: {total/1e6:.2f}M | "
+            f"Trainable: {trainable/1e6:.2f}M | "
+            f"Frozen: {frozen/1e6:.2f}M"
+        )
+
+    # ---- RDT ----
+    total, trainable, frozen = count_parameters(rdt)
+    logger.info(
+        f"[RDT] "
+        f"Total: {total/1e6:.2f}M | "
+        f"Trainable: {trainable/1e6:.2f}M | "
+        f"Frozen: {frozen/1e6:.2f}M"
+    )
+
+    # ---- VLM ----
+    if vlm is not None:
+        total, trainable, frozen = count_parameters(vlm)
+        logger.info(
+            f"[VLM] "
+            f"Total: {total/1e6:.2f}M | "
+            f"Trainable: {trainable/1e6:.2f}M | "
+            f"Frozen: {frozen/1e6:.2f}M"
+        )
+
+        # 额外提示是否真的在训
+        logger.info(
+            f"[VLM] requires_grad enabled: "
+            f"{any(p.requires_grad for p in vlm.parameters())}"
+        )
+
+    # ---- 逐模块列出哪些在训练（可选但很有用）----
+    logger.info("---- Trainable submodules ----")
+    for name, module in rdt.named_modules():
+        if any(p.requires_grad for p in module.parameters(recurse=False)):
+            logger.info(f"[RDT] trainable module: {name}")
+
+    if vlm is not None:
+        for name, module in vlm.named_modules():
+            if any(p.requires_grad for p in module.parameters(recurse=False)):
+                logger.info(f"[VLM] trainable module: {name}")
+
+    logger.info("==============================================")
+
+
 def train(args, logger):
     # Read the config
     with open(args.config_path, "r") as fp:
@@ -169,7 +239,7 @@ def train(args, logger):
         padding_side="left",
         use_fast=True,
     )
-    vision_language_model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+    vision_language_model = Qwen3VLForConditionalGeneration.from_pretrained(
         args.pretrained_vision_language_model_name_or_path,
         torch_dtype=weight_dtype,
         attn_implementation="flash_attention_2",
@@ -310,7 +380,7 @@ def train(args, logger):
                     model_to_save.save_pretrained(output_dir)
 
                 # Save VLM (only if we finetune it)
-                if args.train_vlm and isinstance(model_to_save, Qwen2_5_VLForConditionalGeneration):
+                if args.train_vlm and isinstance(model_to_save, Qwen3VLForConditionalGeneration):
                     vlm_dir = os.path.join(output_dir, "vlm")
                     os.makedirs(vlm_dir, exist_ok=True)
                     model_to_save.save_pretrained(vlm_dir)
@@ -443,7 +513,14 @@ def train(args, logger):
     )
     
     normalizer = LinearNormalizer.load(wds_config["kwargs"]["normalizer_path"])
-
+    try:
+        _ = normalizer["action"]
+        _ = normalizer["state"]
+    except Exception as e:
+        raise ValueError(
+            f'Normalizer must contain both "action" and "state". '
+            f'Got error: {e}. Please regenerate normalizer and update normalizer_path.'
+        )
     # Scheduler and math around the number of training steps.
     overrode_max_train_steps = False
     if args.max_train_steps is None:
@@ -484,6 +561,24 @@ def train(args, logger):
             )
             vision_language_model.to(accelerator.device, dtype=weight_dtype)
         train_model = None  # <-- add
+
+    # ===== Print trainable parameters info =====
+    if accelerator.is_main_process:
+        if args.train_vlm and using_ds and train_model is not None:
+            # DeepSpeed wrapper
+            log_trainable_parameters(
+                logger,
+                rdt=rdt,
+                vlm=vision_language_model,
+                wrapper=train_model
+            )
+        else:
+            log_trainable_parameters(
+                logger,
+                rdt=rdt,
+                vlm=vision_language_model if args.train_vlm else None
+            )
+
 
     if vision_encoder is not None:
         vision_encoder.to(accelerator.device, dtype=weight_dtype)
@@ -595,7 +690,10 @@ def train(args, logger):
                     dtype=weight_dtype, device=accelerator.device
                 )
 
-                states = batch["states"].to(dtype=weight_dtype, device=accelerator.device)
+                states = batch["states"]
+                states = normalizer["state"].normalize(states).to(
+                    dtype=weight_dtype, device=accelerator.device
+                )
 
                 with torch.no_grad():
                     image_embeds = None

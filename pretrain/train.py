@@ -5,7 +5,7 @@ import torch
 import yaml
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 from transformers import (AutoProcessor, BitsAndBytesConfig,
-                          Qwen2_5_VLForConditionalGeneration,
+                          Qwen3VLForConditionalGeneration,
                           TrainingArguments)
 
 from data.image_corrupt import image_corrupt
@@ -52,7 +52,7 @@ def train(args):
                 bnb_4bit_quant_type="nf4",
                 bnb_4bit_compute_dtype=weight_dtype,
             )
-        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+        model = Qwen3VLForConditionalGeneration.from_pretrained(
             args.pretrained_model_name_or_path,
             quantization_config=bnb_config if args.use_qlora else None,
             attn_implementation="flash_attention_2",
@@ -64,7 +64,7 @@ def train(args):
         model = prepare_model_for_kbit_training(model)
         model = get_peft_model(model, lora_config)
     else:
-        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+        model = Qwen3VLForConditionalGeneration.from_pretrained(
             args.pretrained_model_name_or_path,
             torch_dtype=weight_dtype,
             attn_implementation="flash_attention_2",
