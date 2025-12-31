@@ -19,7 +19,7 @@ from diffusers.optimization import get_scheduler
 from diffusers.utils import is_wandb_available
 from huggingface_hub import create_repo, upload_folder
 from tqdm.auto import tqdm
-from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+from transformers import AutoProcessor, AutoModelForImageTextToText
 
 # from models.multimodal_encoder.dinosiglip_vit import DinoSigLIPViTBackbone
 from models.normalizer import LinearNormalizer
@@ -239,7 +239,7 @@ def train(args, logger):
         padding_side="left",
         use_fast=True,
     )
-    vision_language_model = Qwen3VLForConditionalGeneration.from_pretrained(
+    vision_language_model = AutoModelForImageTextToText.from_pretrained(
         args.pretrained_vision_language_model_name_or_path,
         torch_dtype=weight_dtype,
         attn_implementation="flash_attention_2",
@@ -380,7 +380,7 @@ def train(args, logger):
                     model_to_save.save_pretrained(output_dir)
 
                 # Save VLM (only if we finetune it)
-                if args.train_vlm and isinstance(model_to_save, Qwen3VLForConditionalGeneration):
+                if args.train_vlm and isinstance(model_to_save, AutoModelForImageTextToText):
                     vlm_dir = os.path.join(output_dir, "vlm")
                     os.makedirs(vlm_dir, exist_ok=True)
                     model_to_save.save_pretrained(vlm_dir)
