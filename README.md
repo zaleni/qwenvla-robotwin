@@ -1,10 +1,4 @@
-把这个仓库放到RoboTwin/policy/RDT2下，RDT2文件夹需要新建！！
-
-cd RoboTwin/policy
-
-git clone https://github.com/zaleni/qwenvla-robotwin
-
-重命名：qwenvla-robotwin --> RDT2
+Adapted from RDT2, Qwen3 support.
 
 <!-- markdownlint-disable first-line-h1 -->
 <!-- markdownlint-disable html -->
